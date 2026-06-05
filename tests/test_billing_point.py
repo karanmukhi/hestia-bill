@@ -58,3 +58,24 @@ def test_compare_tariffs_cheaper_tariff_has_lower_cost():
     }
     results = compare_tariffs(bp, tariffs)
     assert results["cheap"] < results["expensive"]
+
+
+def test_full_comparison_intelligent_octopus_vs_fixed():
+    """Integration: household with solar + storage compares Octopus Fixed vs IOG."""
+    from hestia.tariffs.presets import octopus_12m_fixed, intelligent_octopus_go
+
+    bp = BillingPoint(
+        consumption=Consumption(annual_kwh=3500.0),
+        solar=SolarGenerator(capacity_kwp=4.0),
+        storage=Storage(energy_capacity_kwh=10.0, power_capacity_kw=5.0, initial_soc_kwh=0.0),
+    )
+    tariffs = {
+        "Octopus 12M Fixed": octopus_12m_fixed(),
+        "Intelligent Octopus Go": intelligent_octopus_go(),
+    }
+    results = compare_tariffs(bp, tariffs)
+
+    assert set(results.keys()) == {"Octopus 12M Fixed", "Intelligent Octopus Go"}
+    assert all(v > 0 for v in results.values()), "All daily costs should be positive"
+    # Both tariffs should be comparable in cost (within reasonable bounds)
+    assert abs(results["Intelligent Octopus Go"] - results["Octopus 12M Fixed"]) < 0.5
