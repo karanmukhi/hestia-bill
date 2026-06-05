@@ -7,7 +7,6 @@ Home energy tariff modelling and comparison library. Simulates consumption and g
 ### Prerequisites
 
 - Python 3.11+
-- Git
 
 ### Steps
 
@@ -15,24 +14,6 @@ Home energy tariff modelling and comparison library. Simulates consumption and g
 git clone <repo-url>
 cd hestia
 python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -e .
-```
-
-For development (includes pytest):
-
-```bash
+source venv/bin/activate
 pip install -e ".[dev]"
-```
-
-### Verify
-
-```python
-import hestia
-```
-
-## Running Tests
-
-```bash
-pytest
 ```
