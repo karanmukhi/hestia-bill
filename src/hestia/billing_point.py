@@ -15,7 +15,13 @@ class BillingPoint:
     storage: Optional[Storage] = None
 
     def get_daily_cost(self, tariff: BaseTariff) -> float:
-        """Estimated daily cost in pounds using forecast profiles and optimal scheduling."""
+        """Estimated daily cost in pounds using forecast profiles and optimal scheduling.
+
+        Note: If storage is provided with a non-zero initial_soc_kwh, the LP will treat
+        that pre-stored energy as a free resource. For fair tariff comparisons, construct
+        Storage with initial_soc_kwh=0.0. A negative return value indicates the household
+        earns export revenue exceeding all import and standing charges for the day.
+        """
         demand = self.consumption.get_forecast_consumption()
         generation = (
             self.solar.get_forecast_generation() if self.solar is not None else np.zeros(48)

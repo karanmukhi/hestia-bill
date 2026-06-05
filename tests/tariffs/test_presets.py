@@ -57,3 +57,24 @@ def test_octopus_flux_uses_provided_import_and_export_rates():
     t = octopus_flux(import_rates=import_rates, export_rates=export_rates)
     assert np.allclose(t.import_rates, import_rates)
     assert np.allclose(t.export_rates, export_rates)
+
+
+def test_flexible_octopus_default_rates():
+    t = flexible_octopus()
+    assert np.all(t.import_rates == 24.5)
+    assert np.all(t.export_rates == 15.0)
+    assert t.standing_charge_p_day == 61.0
+
+
+def test_eon_next_flex_default_rates():
+    t = eon_next_flex()
+    assert np.all(t.import_rates == 24.5)
+    assert np.all(t.export_rates == 15.0)
+    assert t.standing_charge_p_day == 61.0
+
+
+def test_octopus_12m_fixed_default_rates():
+    t = octopus_12m_fixed()
+    assert np.all(t.import_rates == 24.5)
+    assert np.all(t.export_rates == 15.0)
+    assert t.standing_charge_p_day == 61.0
