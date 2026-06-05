@@ -1,51 +1,50 @@
-import numpy as np
+import pandas as pd
 import pytest
 from hestia.consumption import Consumption
 
-
-def test_forecast_consumption_shape():
-    c = Consumption(annual_kwh=3500.0)
-    assert c.get_forecast_consumption().shape == (48,)
+ONE_DAY = pd.date_range("2025-01-15", periods=48, freq="30min")
+ONE_YEAR = pd.date_range("2025-01-01", periods=365 * 48, freq="30min")
 
 
-def test_forecast_consumption_sums_to_daily_total():
-    c = Consumption(annual_kwh=3500.0)
-    expected_daily = 3500.0 / 365
-    assert abs(c.get_forecast_consumption().sum() - expected_daily) < 1e-6
+def test_get_consumption_returns_series_with_correct_length():
+    c = Consumption(scenario="medium")
+    result = c.get_consumption(ONE_DAY)
+    assert isinstance(result, pd.Series)
+    assert len(result) == 48
 
 
-def test_forecast_consumption_non_negative():
-    c = Consumption(annual_kwh=3500.0)
-    assert np.all(c.get_forecast_consumption() >= 0)
+def test_get_consumption_index_matches_time_range():
+    c = Consumption(scenario="medium")
+    result = c.get_consumption(ONE_DAY)
+    assert result.index.equals(ONE_DAY)
 
 
-def test_actual_consumption_shape():
-    c = Consumption(annual_kwh=3500.0)
-    assert c.get_actual_consumption(np.random.default_rng(42)).shape == (48,)
+def test_get_consumption_non_negative():
+    c = Consumption(scenario="medium")
+    assert (c.get_consumption(ONE_YEAR) >= 0).all()
 
 
-def test_actual_consumption_non_negative():
-    c = Consumption(annual_kwh=3500.0)
-    actual = c.get_actual_consumption(np.random.default_rng(42))
-    assert np.all(actual >= 0)
+def test_low_less_than_medium_less_than_high():
+    low = Consumption(scenario="low").get_consumption(ONE_YEAR).sum()
+    med = Consumption(scenario="medium").get_consumption(ONE_YEAR).sum()
+    high = Consumption(scenario="high").get_consumption(ONE_YEAR).sum()
+    assert low < med < high
 
 
-def test_forecast_consumption_scales_with_annual_kwh():
-    c1 = Consumption(annual_kwh=3500.0)
-    c2 = Consumption(annual_kwh=7000.0)
-    ratio = c2.get_forecast_consumption() / c1.get_forecast_consumption()
-    assert np.allclose(ratio, 2.0)
+def test_get_consumption_works_for_all_scenarios():
+    for scenario in ("low", "medium", "high"):
+        result = Consumption(scenario=scenario).get_consumption(ONE_DAY)
+        assert len(result) == 48
+        assert (result >= 0).all()
 
 
-def test_actual_consumption_works_with_default_rng():
-    c = Consumption(annual_kwh=3500.0)
-    actual = c.get_actual_consumption()  # no rng argument
-    assert actual.shape == (48,)
-    assert np.all(actual >= 0)
+def test_no_forecast_method():
+    c = Consumption(scenario="medium")
+    assert not hasattr(c, "get_forecast_consumption")
 
 
-def test_consumption_rejects_non_positive_annual_kwh():
+def test_consumption_rejects_invalid_scenario():
     with pytest.raises(ValueError):
-        Consumption(annual_kwh=0.0)
+        Consumption(scenario="extreme")
     with pytest.raises(ValueError):
-        Consumption(annual_kwh=-100.0)
+        Consumption(scenario="")
