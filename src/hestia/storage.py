@@ -16,6 +16,10 @@ class Storage:
             raise ValueError(f"power_capacity_kw must be positive, got {self.power_capacity_kw}")
         if self.initial_soc_kwh is None:
             self.initial_soc_kwh = 0.5 * self.energy_capacity_kwh
+        if not (0.0 <= self.initial_soc_kwh <= self.energy_capacity_kwh):
+            raise ValueError(
+                f"initial_soc_kwh must be in [0, {self.energy_capacity_kwh}], got {self.initial_soc_kwh}"
+            )
 
     def get_self_consumption_schedule(
         self,
@@ -27,6 +31,8 @@ class Storage:
         Positive = charging (drawing extra from grid/generation).
         Negative = discharging (reducing grid import).
         """
+        if len(consumption) != 48 or len(generation) != 48:
+            raise ValueError("consumption and generation must each have 48 elements")
         max_per_period = self.power_capacity_kw * 0.5  # kW × 0.5 h
         schedule = np.zeros(48)
         soc = self.initial_soc_kwh
