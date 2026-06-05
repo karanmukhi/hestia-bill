@@ -50,3 +50,60 @@ class Storage:
                 soc -= discharge
 
         return schedule
+
+    def get_optimal_schedule(
+        self,
+        consumption: np.ndarray,
+        generation: np.ndarray,
+        import_rates: np.ndarray,
+        export_rates: np.ndarray,
+    ) -> np.ndarray:
+        """LP-optimal charge/discharge schedule minimising tariff cost. Returns kWh per period.
+
+        Falls back to self-consumption schedule if the LP solver fails.
+        """
+        from scipy.optimize import linprog
+
+        if len(consumption) != 48 or len(generation) != 48:
+            raise ValueError("consumption and generation must each have 48 elements")
+        if len(import_rates) != 48 or len(export_rates) != 48:
+            raise ValueError("import_rates and export_rates must each have 48 elements")
+
+        n = 48
+        max_e = self.power_capacity_kw * 0.5  # max kWh per period
+        net = consumption - generation
+
+        # x = [charge_0..47, import_0..47, export_0..47]
+        c_obj = np.concatenate([np.zeros(n), import_rates, -export_rates])
+
+        # Equality: -charge[t] + import[t] - export[t] = net[t]
+        A_eq = np.zeros((n, 3 * n))
+        for t in range(n):
+            A_eq[t, t] = -1.0
+            A_eq[t, n + t] = 1.0
+            A_eq[t, 2 * n + t] = -1.0
+        b_eq = net
+
+        # SOC constraints via cumulative sum of charge
+        cumsum = np.tril(np.ones((n, n)))
+        A_upper = np.zeros((n, 3 * n))
+        A_upper[:, :n] = cumsum
+        b_upper = np.full(n, self.energy_capacity_kwh - self.initial_soc_kwh)
+
+        A_lower = np.zeros((n, 3 * n))
+        A_lower[:, :n] = -cumsum
+        b_lower = np.full(n, self.initial_soc_kwh)
+
+        A_ub = np.vstack([A_upper, A_lower])
+        b_ub = np.concatenate([b_upper, b_lower])
+
+        bounds = [(-max_e, max_e)] * n + [(0, None)] * n + [(0, None)] * n
+
+        result = linprog(
+            c_obj, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq,
+            bounds=bounds, method="highs",
+        )
+
+        if not result.success:
+            return self.get_self_consumption_schedule(consumption, generation)
+        return result.x[:n]
